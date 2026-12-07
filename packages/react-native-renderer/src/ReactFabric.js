@@ -12,6 +12,14 @@ import type {ElementRef, Element, ElementType} from 'react';
 import type {FiberRoot} from 'react-reconciler/src/ReactInternalTypes';
 import type {RenderRootOptions} from './ReactNativeTypes';
 
+/**
+ * Make sure essential globals are available and are patched correctly. Please don't remove this
+ * line. Bundles created by react-packager `require` it before executing any application code. This
+ * ensures it exists in the dependency graph and can be `require`d.
+ */
+// Module provided by RN:
+import 'react-native/setup-env';
+
 import {
   batchedUpdates as batchedUpdatesImpl,
   discreteUpdates,
@@ -27,7 +35,7 @@ import {
 import {createPortal as createPortalImpl} from 'react-reconciler/src/ReactPortal';
 import {setBatchingImplementation} from './ReactGenericBatching';
 
-import {LegacyRoot, ConcurrentRoot} from 'react-reconciler/src/ReactRootTags';
+import {ConcurrentRoot} from 'react-reconciler/src/ReactRootTags';
 import {
   findHostInstance_DEPRECATED,
   findNodeHandle,
@@ -37,6 +45,7 @@ import {
   isChildPublicInstance,
 } from './ReactNativePublicCompat';
 import {getPublicInstanceFromInternalInstanceHandle} from './ReactFiberConfigFabric';
+import {flushSync} from './ReactFabricFlushSync';
 
 // Module provided by RN:
 import {
@@ -44,10 +53,7 @@ import {
   createPublicRootInstance,
   type PublicRootInstance,
 } from 'react-native/react-private-interface';
-import {
-  disableLegacyMode,
-  enableDefaultTransitionIndicator,
-} from 'shared/ReactFeatureFlags';
+import {enableDefaultTransitionIndicator} from 'shared/ReactFeatureFlags';
 
 if (typeof ReactFiberErrorDialog.showErrorDialog !== 'function') {
   throw new Error(
@@ -110,7 +116,7 @@ function render(
   concurrentRoot: ?boolean,
   options: ?RenderRootOptions,
 ): ?ElementRef<ElementType> {
-  if (disableLegacyMode && !concurrentRoot) {
+  if (!concurrentRoot) {
     throw new Error('render: Unsupported Legacy Mode API.');
   }
 
@@ -151,7 +157,7 @@ function render(
     root = createContainer(
       // $FlowFixMe[incompatible-type]
       rootInstance,
-      concurrentRoot ? ConcurrentRoot : LegacyRoot,
+      ConcurrentRoot,
       null,
       false,
       null,
@@ -219,6 +225,7 @@ export {
   dispatchCommand,
   sendAccessibilityEvent,
   render,
+  flushSync,
   // Deprecated - this function is being renamed to stopSurface, use that instead.
   // TODO (T47576999): Delete this once it's no longer called from native code.
   unmountComponentAtNode,
