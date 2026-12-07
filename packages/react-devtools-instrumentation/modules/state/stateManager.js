@@ -270,4 +270,28 @@ export class StateManager {
   async hasOnePreIndexed() {
     return await this.db.hasAny({ storeName: this.dbStores.PREINDEXING });
   }
+
+
+
+  // Persists the eligibility verdict (the EligibilityGate's single-row store). Written directly,
+  // not through saveToDb(): it must not emit DB_SUCCESS (that drives analysis/preindexing and would
+  // be a save that is not a state/HTTP event). The fixed id keeps it a single, overwritten row.
+  async setEligibility({ isEligible, keys = [], sessionID, timestamp } = {}) {
+    return await this.db.saveState({
+      data: { id: 'eligibility', isEligible, keys, sessionID, timestamp },
+      storeName: this.dbStores.ELIGIBILITY,
+    });
+  }
+
+
+
+  // Reads back the persisted eligibility flag (false when never set).
+  async getEligibility() {
+    const row = await this.db.query({
+      storeName: this.dbStores.ELIGIBILITY,
+      method: 'get',
+      query: 'eligibility',
+    });
+    return !!row?.isEligible;
+  }
 }

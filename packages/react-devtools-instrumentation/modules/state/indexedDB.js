@@ -13,7 +13,9 @@ export class IDBManager {
   // version 2: the STATE store became autoIncrement so snapshots from several tabs no longer
   // collide on the same key (see onupgradeneeded). A persistent profile still holding a v1 DB is
   // migrated on first open.
-  constructor(name = `${config.toolName}_DB`, version = 2) {
+  // version 3: added the ELIGIBILITY store (a single row recording whether the app under test shows
+  // an authorization surface worth analysing). Purely additive — existing stores are untouched.
+  constructor(name = `${config.toolName}_DB`, version = 3) {
     this.name = name;
     this.version = version;
     this.db = null;
@@ -27,6 +29,7 @@ export class IDBManager {
     NAV: 'navigation',
     PREINDEXING: 'preindexing',
     REPORT: 'report',
+    ELIGIBILITY: 'eligibility',
   }
 
 
@@ -75,13 +78,16 @@ export class IDBManager {
         // reload. With the old per-tab "graphIndex" counter (keyPath only) two tabs both started at
         // 0 and overwrote each other's snapshots. autoIncrement still writes the assigned key into
         // the record's `graphIndex` field, so preindexing rows and matchFinder keep linking by it.
-        // Recreated on upgrade from v1, where the store had no autoIncrement.
-        if (db.objectStoreNames.contains(IDBManager.STORES.STATE)) {
-          db.deleteObjectStore(IDBManager.STORES.STATE);
+        // Created fresh, and recreated when migrating from v1 (where the store had no autoIncrement);
+        // a later upgrade (eg. v2 -> v3) must leave the existing store — and its snapshots — intact.
+        if (event.oldVersion < 2) {
+          if (db.objectStoreNames.contains(IDBManager.STORES.STATE)) {
+            db.deleteObjectStore(IDBManager.STORES.STATE);
+          }
+          const state = db.createObjectStore(IDBManager.STORES.STATE, { keyPath: "graphIndex", autoIncrement: true });
+          state.createIndex("url", "url", { unique: false });
+          state.createIndex("fingerprint", "fingerprint", { unique: true });
         }
-        const state = db.createObjectStore(IDBManager.STORES.STATE, { keyPath: "graphIndex", autoIncrement: true });
-        state.createIndex("url", "url", { unique: false });
-        state.createIndex("fingerprint", "fingerprint", { unique: true });
 
         if (!db.objectStoreNames.contains(IDBManager.STORES.HTTP_EVENT)) {
           const httpEvent = db.createObjectStore(IDBManager.STORES.HTTP_EVENT, { autoIncrement: true }); // primary key (id) handled by indexedDB
@@ -101,6 +107,13 @@ export class IDBManager {
 
         if (!db.objectStoreNames.contains(IDBManager.STORES.REPORT)) {
           db.createObjectStore(IDBManager.STORES.REPORT, { autoIncrement: true });
+        }
+
+        // ELIGIBILITY holds a single row keyed by a fixed `id` ('eligibility'): the app-under-test
+        // verdict. keyPath 'id' means put() takes the key from the record, so re-flagging overwrites
+        // the same row instead of appending.
+        if (!db.objectStoreNames.contains(IDBManager.STORES.ELIGIBILITY)) {
+          db.createObjectStore(IDBManager.STORES.ELIGIBILITY, { keyPath: "id" });
         }
       };
 

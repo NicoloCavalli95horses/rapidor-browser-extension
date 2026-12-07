@@ -238,9 +238,18 @@ describe('utils', function () {
     });
 
     it('getData should bundle logs and stats together', () => {
-      const data = getData();
-      assert.deepEqual(data.logs, getLogs());
-      assert.deepEqual(data.stats, getStats());
+      // getStats() recomputes executionTimeMs (Date.now() - start) on every call, so two snapshots
+      // taken a moment apart can differ by a millisecond once markExecutionStart() has run. Freeze
+      // time for the duration so the comparison is about shape/content, not timing.
+      const realNow = Date.now;
+      Date.now = () => 1_700_000_000_000;
+      try {
+        const data = getData();
+        assert.deepEqual(data.logs, getLogs());
+        assert.deepEqual(data.stats, getStats());
+      } finally {
+        Date.now = realNow;
+      }
     });
 
     it('exposeGlobalAPI should wire the crawler API onto the given target', () => {
@@ -250,7 +259,14 @@ describe('utils', function () {
       // Public entry point aggregates across tabs; the local per-tab snapshot is exposed separately.
       assert.equal(fakeWindow.__RAPIDOR__getData, getAllTabsData);
       assert.equal(fakeWindow.__RAPIDOR__getLocalData, getData);
-      assert.deepEqual(fakeWindow.__RAPIDOR__getLocalData(), getData());
+      // Freeze time: both getData() snapshots must agree on the live executionTimeMs field.
+      const realNow = Date.now;
+      Date.now = () => 1_700_000_000_000;
+      try {
+        assert.deepEqual(fakeWindow.__RAPIDOR__getLocalData(), getData());
+      } finally {
+        Date.now = realNow;
+      }
     });
 
     it('exposeGlobalAPI should not throw with no target available (eg. under Node)', () => {

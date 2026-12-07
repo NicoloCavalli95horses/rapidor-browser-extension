@@ -31,6 +31,13 @@ RAPIDOR addresses these challenges through the following workflow:
 
 *The instrumentation is located almost exclusively on `packages/react-devtools-instrumentation/`.
 
+## Modes
+
+RAPIDOR runs in one of two modes, set via `mode` in `config.js`:
+
+- **minimal** (default): only emits React state snapshots. HTTP tracking and analysis are off. This is meant for an external crawler that reads the state itself.
+- **full**: first checks eligibility (see `modules/state/eligibility.js`). It compares sibling React components and looks for prop differences on authorization-relevant keys, classified by the HuggingFace model. If it finds none, the app has no client-side authorization surface to test, so the analysis stays blocked. Once an app is flagged eligible, RAPIDOR stops checking and runs the full IDOR analysis described above.
+
 ## Configuration
 
 RAPIDOR is a plug-and-play tool, and its configuration is minimal. Edit the `packages/react-devtools-instrumentation/config.js` file before building to suit your needs.

@@ -28,6 +28,9 @@ export const metricKeys = Object.freeze({
   MAX_COMPONENTS_SEEN: 'Max components seen in a snapshot',
   NODES_IN_LAST_SNAPSHOT: 'Nodes in last snapshot',
 
+  APP_ELIGIBLE: 'App eligible for analysis',
+  ELIGIBILITY_KEYS: 'Eligibility-triggering authZ keys',
+
   HTTP_EVENTS_TRACKED: 'HTTP events tracked (in scope)',
   HTTP_EVENTS_SAVED: 'HTTP events saved',
   HTTP_EVENTS_SKIPPED_DUPLICATE: 'HTTP events skipped (duplicate)',

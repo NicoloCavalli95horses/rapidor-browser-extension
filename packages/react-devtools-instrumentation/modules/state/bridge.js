@@ -291,7 +291,8 @@ export class Bridge {
   // full outerHTML repeated each subtree at every ancestor (~60% of a graph). The shallow copy lives in an
   // inert document, so no custom-element constructor runs and no resource loads. Text nodes -> null.
   openingTag(dom) {
-    if (!(dom instanceof Element)) { return null; }
+    // Element is a browser global; outside a DOM context (eg. unit tests under Node) there is no tag.
+    if (typeof Element === 'undefined' || !(dom instanceof Element)) { return null; }
     this._inertDoc ??= document.implementation.createHTMLDocument('');
     const html = this._inertDoc.importNode(dom, false).outerHTML;
     let quote = null;
@@ -308,8 +309,9 @@ export class Bridge {
   findDOMNode(fiber) {
     if (!fiber) { return null; }
 
-    // HostComponent o HostText
-    if (fiber.stateNode instanceof Node) {
+    // HostComponent o HostText. Node is a browser global: guard it so a non-DOM context (eg. unit
+    // tests under Node, where the fiber is a plain stub) does not throw a ReferenceError here.
+    if (typeof Node !== 'undefined' && fiber.stateNode instanceof Node) {
       return fiber.stateNode;
     }
 
